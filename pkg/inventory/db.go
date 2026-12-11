@@ -474,6 +474,7 @@ func (db *DB) discoverNetworkInterfaces(pciDevices []hostDevice) []hostDevice {
 				continue
 			}
 			addLinkAttributes(&device.Device, link)
+			addBondMemberAttribute(&device.Device, link, linksByIndex)
 		} else {
 			// Not a PCI device.
 
@@ -489,6 +490,7 @@ func (db *DB) discoverNetworkInterfaces(pciDevices []hostDevice) []hostDevice {
 				Attributes: make(map[resourceapi.QualifiedName]resourceapi.DeviceAttribute),
 			}
 			addLinkAttributes(newDevice, link)
+			addBondMemberAttribute(newDevice, link, linksByIndex)
 			otherDevices = append(otherDevices, hostDevice{
 				Device:           *newDevice,
 				parentPCIAddress: resolveParentPCIAddress(link, linksByIndex, pciAddressForNetInterface),
@@ -528,6 +530,15 @@ func buildIPList(ips []string, maxBytes int) (string, int) {
 	}
 
 	return builder.String(), kept
+}
+
+func addBondMemberAttribute(device *resourceapi.Device, link netlink.Link, linksByIndex map[int]netlink.Link) {
+	member, known := bondMembership(link, linksByIndex)
+	if !known {
+		delete(device.Attributes, apis.AttrBondMember)
+		return
+	}
+	device.Attributes[apis.AttrBondMember] = resourceapi.DeviceAttribute{BoolValue: ptr.To(member)}
 }
 
 func addLinkAttributes(device *resourceapi.Device, link netlink.Link) {

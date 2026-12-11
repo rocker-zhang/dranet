@@ -31,6 +31,35 @@ import (
 	userns "sigs.k8s.io/dranet/internal/testutils"
 )
 
+func TestBondMembership(t *testing.T) {
+	links := map[int]netlink.Link{
+		1: &netlink.Bond{},
+		2: &netlink.Bridge{},
+		3: &netlink.Vrf{},
+	}
+	cases := []struct {
+		name        string
+		masterIndex int
+		member      bool
+		known       bool
+	}{
+		{name: "no master", known: true},
+		{name: "bond master", masterIndex: 1, member: true, known: true},
+		{name: "bridge master", masterIndex: 2, known: true},
+		{name: "vrf master", masterIndex: 3, known: true},
+		{name: "unresolved master", masterIndex: 4},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			link := &netlink.Device{LinkAttrs: netlink.LinkAttrs{MasterIndex: tc.masterIndex}}
+			member, known := bondMembership(link, links)
+			if member != tc.member || known != tc.known {
+				t.Errorf("bondMembership() = (%v, %v), want (%v, %v)", member, known, tc.member, tc.known)
+			}
+		})
+	}
+}
+
 func TestGetDefaultGwInterfaces(t *testing.T) {
 	userns.Run(t, testGetDefaultGwInterfaces_Namespaced, syscall.CLONE_NEWNET)
 }

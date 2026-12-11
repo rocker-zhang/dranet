@@ -49,6 +49,54 @@ import (
 	userns "sigs.k8s.io/dranet/internal/testutils"
 )
 
+func TestAddBondMemberAttribute(t *testing.T) {
+	device := &resourceapi.Device{
+		Attributes: map[resourceapi.QualifiedName]resourceapi.DeviceAttribute{
+			apis.AttrType: {StringValue: ptr.To("device")},
+		},
+	}
+	link := &netlink.Device{}
+	links := map[int]netlink.Link{1: &netlink.Bond{}, 2: &netlink.Bridge{}, 3: &netlink.Vrf{}}
+	// Reuse the device to verify that rescans replace and clear stale values.
+	cases := []struct {
+		name        string
+		masterIndex int
+		want        *bool
+	}{
+		{name: "initially detached", want: ptr.To(false)},
+		{name: "enslaved to bond", masterIndex: 1, want: ptr.To(true)},
+		{name: "released from bond", want: ptr.To(false)},
+		{name: "unresolved master", masterIndex: 4},
+		{name: "bridge master", masterIndex: 2, want: ptr.To(false)},
+		{name: "vrf master", masterIndex: 3, want: ptr.To(false)},
+		{name: "bond again", masterIndex: 1, want: ptr.To(true)},
+		{name: "bond disappears", masterIndex: 4},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			link.MasterIndex = tc.masterIndex
+			addBondMemberAttribute(device, link, links)
+			attribute, present := device.Attributes[apis.AttrBondMember]
+			if present != (tc.want != nil) {
+				t.Fatalf("bondMember present = %v, want %v", present, tc.want != nil)
+			}
+			if diff := cmp.Diff(tc.want, attribute.BoolValue); diff != "" {
+				t.Errorf("bondMember mismatch (-want +got):\n%s", diff)
+			}
+			if got := device.Attributes[apis.AttrType].StringValue; got == nil || *got != "device" {
+				t.Errorf("type changed: %v", got)
+			}
+			wantCount := 1
+			if present {
+				wantCount++
+			}
+			if len(device.Attributes) != wantCount {
+				t.Errorf("unexpected attributes: %v", device.Attributes)
+			}
+		})
+	}
+}
+
 func TestIsAllocatableNetworkDevice(t *testing.T) {
 	cases := []struct {
 		name   string
