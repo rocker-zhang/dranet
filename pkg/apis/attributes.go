@@ -36,6 +36,7 @@ const (
 	AttrAlias           = AttrPrefix + "/" + "alias"
 	AttrState           = AttrPrefix + "/" + "state"
 	AttrType            = AttrPrefix + "/" + "type"
+	AttrBondMember      = AttrPrefix + "/" + "bondMember"
 	AttrIPv4            = AttrPrefix + "/" + "ipv4"
 	AttrIPv6            = AttrPrefix + "/" + "ipv6"
 	AttrTCFilterNames   = AttrPrefix + "/" + "tcFilterNames"
