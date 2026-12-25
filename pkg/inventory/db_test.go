@@ -75,7 +75,7 @@ func TestAddBondMemberAttribute(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			link.MasterIndex = tc.masterIndex
-			addBondMemberAttribute(device, link, links)
+			addBondMemberAttribute(device, []netlink.Link{link}, links)
 			attribute, present := device.Attributes[apis.AttrBondMember]
 			if present != (tc.want != nil) {
 				t.Fatalf("bondMember present = %v, want %v", present, tc.want != nil)
@@ -92,6 +92,47 @@ func TestAddBondMemberAttribute(t *testing.T) {
 			}
 			if len(device.Attributes) != wantCount {
 				t.Errorf("unexpected attributes: %v", device.Attributes)
+			}
+		})
+	}
+}
+
+func TestDropBondMemberOverLimit(t *testing.T) {
+	const limit = resourceapi.ResourceSliceMaxAttributesAndCapacitiesPerDevice
+	cases := []struct {
+		name       string
+		attributes int
+		capacities int
+		want       bool
+	}{
+		{name: "at the limit", attributes: limit, want: true},
+		{name: "over the limit", attributes: limit + 1},
+		{name: "at the limit with capacity", attributes: limit - 1, capacities: 1, want: true},
+		{name: "over the limit with capacity", attributes: limit, capacities: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			device := resourceapi.Device{
+				Name:       "dev",
+				Attributes: map[resourceapi.QualifiedName]resourceapi.DeviceAttribute{apis.AttrBondMember: {BoolValue: ptr.To(false)}},
+				Capacity:   map[resourceapi.QualifiedName]resourceapi.DeviceCapacity{},
+			}
+			for i := len(device.Attributes); i < tc.attributes; i++ {
+				device.Attributes[resourceapi.QualifiedName(fmt.Sprintf("example.com/attr%d", i))] = resourceapi.DeviceAttribute{BoolValue: ptr.To(true)}
+			}
+			for i := range tc.capacities {
+				device.Capacity[resourceapi.QualifiedName(fmt.Sprintf("example.com/cap%d", i))] = resourceapi.DeviceCapacity{}
+			}
+			dropBondMemberOverLimit([]hostDevice{{Device: device}})
+			if _, got := device.Attributes[apis.AttrBondMember]; got != tc.want {
+				t.Errorf("bondMember present = %v, want %v", got, tc.want)
+			}
+			wantAttributes := tc.attributes
+			if !tc.want {
+				wantAttributes--
+			}
+			if len(device.Attributes) != wantAttributes || len(device.Capacity) != tc.capacities {
+				t.Errorf("got %d attributes and %d capacities, want %d and %d", len(device.Attributes), len(device.Capacity), wantAttributes, tc.capacities)
 			}
 		})
 	}

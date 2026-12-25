@@ -292,22 +292,28 @@ func getTcxFilters(device netlink.Link) ([]string, bool) {
 	return programNames.UnsortedList(), isTcxEBPF
 }
 
-// bondMembership resolves the current master from the inventory snapshot.
-// Bond membership is true for a Linux bond master, false for no master or a
-// resolved non-bond master, and unknown (the attribute is unset) for an
-// unresolved master. It is recomputed on inventory rescans, not at attach time;
-// selectors can require presence and false for confirmation.
-func bondMembership(link netlink.Link, linksByIndex map[int]netlink.Link) (member, known bool) {
-	masterIndex := link.Attrs().MasterIndex
-	if masterIndex == 0 {
-		return false, true
+// bondMembership resolves the current masters of the netdevs of one device from
+// the inventory snapshot. Membership is true if any of them has a Linux bond
+// master, unknown (the attribute is unset) if none has but a master is
+// unresolved, and false otherwise. It is recomputed on inventory rescans, not at
+// attach time; selectors can require presence and false for confirmation.
+func bondMembership(links []netlink.Link, linksByIndex map[int]netlink.Link) (member, known bool) {
+	known = true
+	for _, link := range links {
+		masterIndex := link.Attrs().MasterIndex
+		if masterIndex == 0 {
+			continue
+		}
+		master, ok := linksByIndex[masterIndex]
+		if !ok {
+			known = false
+			continue
+		}
+		if _, isBond := master.(*netlink.Bond); isBond {
+			return true, true
+		}
 	}
-	master, ok := linksByIndex[masterIndex]
-	if !ok {
-		return false, false
-	}
-	_, member = master.(*netlink.Bond)
-	return member, true
+	return false, known
 }
 
 // IsLACPBond reports whether ifName is an 802.3ad (LACP) bond.

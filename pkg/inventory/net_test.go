@@ -38,21 +38,29 @@ func TestBondMembership(t *testing.T) {
 		3: &netlink.Vrf{},
 	}
 	cases := []struct {
-		name        string
-		masterIndex int
-		member      bool
-		known       bool
+		name          string
+		masterIndexes []int
+		member        bool
+		known         bool
 	}{
-		{name: "no master", known: true},
-		{name: "bond master", masterIndex: 1, member: true, known: true},
-		{name: "bridge master", masterIndex: 2, known: true},
-		{name: "vrf master", masterIndex: 3, known: true},
-		{name: "unresolved master", masterIndex: 4},
+		{name: "no master", masterIndexes: []int{0}, known: true},
+		{name: "bond master", masterIndexes: []int{1}, member: true, known: true},
+		{name: "bridge master", masterIndexes: []int{2}, known: true},
+		{name: "vrf master", masterIndexes: []int{3}, known: true},
+		{name: "unresolved master", masterIndexes: []int{4}},
+		{name: "bond uplink before representors", masterIndexes: []int{1, 0, 2}, member: true, known: true},
+		{name: "bond uplink after representors", masterIndexes: []int{0, 2, 1}, member: true, known: true},
+		{name: "bond wins over unresolved", masterIndexes: []int{4, 1}, member: true, known: true},
+		{name: "unresolved wins over no bond", masterIndexes: []int{0, 4, 2}},
+		{name: "several netdevs without a bond", masterIndexes: []int{0, 2, 3}, known: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			link := &netlink.Device{LinkAttrs: netlink.LinkAttrs{MasterIndex: tc.masterIndex}}
-			member, known := bondMembership(link, links)
+			var netdevs []netlink.Link
+			for _, masterIndex := range tc.masterIndexes {
+				netdevs = append(netdevs, &netlink.Device{LinkAttrs: netlink.LinkAttrs{MasterIndex: masterIndex}})
+			}
+			member, known := bondMembership(netdevs, links)
 			if member != tc.member || known != tc.known {
 				t.Errorf("bondMembership() = (%v, %v), want (%v, %v)", member, known, tc.member, tc.known)
 			}
