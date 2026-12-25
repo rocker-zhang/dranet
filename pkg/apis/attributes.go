@@ -36,7 +36,6 @@ const (
 	AttrAlias           = AttrPrefix + "/" + "alias"
 	AttrState           = AttrPrefix + "/" + "state"
 	AttrType            = AttrPrefix + "/" + "type"
-	AttrBondMember      = AttrPrefix + "/" + "bondMember"
 	AttrIPv4            = AttrPrefix + "/" + "ipv4"
 	AttrIPv6            = AttrPrefix + "/" + "ipv6"
 	AttrTCFilterNames   = AttrPrefix + "/" + "tcFilterNames"
@@ -49,4 +48,7 @@ const (
 	AttrVirtual    = AttrPrefix + "/" + "virtual"
 	AttrRDMA       = AttrPrefix + "/" + "rdma"
 	AttrRDMADevice = AttrPrefix + "/" + "rdmaDevice"
+	// Unset, not false, when the membership is unknown. Selectors have to check
+	// has() first: a missing attribute is a CEL error that aborts the allocation.
+	AttrBondMember = AttrPrefix + "/" + "bondMember"
 )
