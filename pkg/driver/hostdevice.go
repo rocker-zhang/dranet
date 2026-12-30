@@ -162,8 +162,9 @@ func restoreHostLinkState(hostDev netlink.Link) error {
 }
 
 // rejectBondMember returns an error if the interface is currently a member of a
-// bond. Setting a member down reduces the bandwidth or the redundancy of the
-// bond on the host, even if the move to the Pod fails afterwards.
+// bond. The kernel does not refuse to move a member: it releases it from the
+// bond on the way, so the bond on the host loses a port without any error, and
+// nothing adds the port back when the interface returns from the Pod.
 func rejectBondMember(hostDev netlink.Link) error {
 	attrs := hostDev.Attrs()
 	if attrs.MasterIndex == 0 {
